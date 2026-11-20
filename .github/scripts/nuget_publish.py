@@ -303,7 +303,8 @@ def github_api_request(url: str, token: str) -> list[dict]:
         raise
 
 
-def latest_published_version(package_id: str, release_type: str, org: str, token: str) -> str:
+def published_versions(package_id: str, org: str, token: str) -> List[str]:
+    """Versiones de package_id publicadas en GitHub Packages (vacía si el paquete aún no existe)."""
     encoded = urllib.parse.quote(package_id, safe="")
     versions: List[str] = []
 
@@ -315,6 +316,27 @@ def latest_published_version(package_id: str, release_type: str, org: str, token
         versions.extend(item.get("name", "").strip() for item in batch if item.get("name"))
         if len(batch) < 100:
             break
+
+    return versions
+
+
+def ensure_not_published(package_id: str, version: str, tag: str, org: str, token: str) -> None:
+    """
+    Falla si la versión calculada ya está en GitHub Packages. La versión sale de los tags del repo: si los tags no
+    reflejan lo publicado (p. ej. un repo de un solo paquete con tags vX.Y.Z publicado con 'packages', que busca tags
+    con prefijo de paquete), se recalcula una versión que ya existe. Antes el push con --skip-duplicate la descartaba
+    sin error y se creaban igualmente el tag y la release, apuntando a un código que no es el del paquete publicado.
+    """
+    if version in published_versions(package_id, org, token):
+        fail(
+            f"ERROR: {package_id} {version} ya está publicado en GitHub Packages, pero no existe el tag {tag}. "
+            "Los tags del repo no reflejan lo publicado: comprueba el formato de tags (con o sin prefijo de paquete) "
+            "y el input 'packages' (en un repo de un solo paquete con tags vX.Y.Z, déjalo vacío)."
+        )
+
+
+def latest_published_version(package_id: str, release_type: str, org: str, token: str) -> str:
+    versions = published_versions(package_id, org, token)
 
     parsed_versions = []
     for version in versions:
@@ -548,7 +570,7 @@ def publish_package(
                 feed_url,
                 "--api-key",
                 publish_token,
-                "--skip-duplicate",
+                # Sin --skip-duplicate: un duplicado debe fallar antes de crear tag y release (ver ensure_not_published).
             ],
             cwd=repo_root,
             env=runtime_env,
@@ -591,6 +613,10 @@ def main() -> None:
         selected_versions[package_id] = version
         selected_tags[package_id] = tag
         log(f"Version calculada para {package_id}: {version} ({tag})")
+
+    # Antes de empaquetar nada: ninguna de las versiones calculadas puede estar ya publicada.
+    for package_id in ordered:
+        ensure_not_published(package_id, selected_versions[package_id], selected_tags[package_id], args.org, token)
 
     runtime_env = os.environ.copy()
     local_feed_dir = repo_root / ".artifacts" / "local-feed"

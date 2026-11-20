@@ -600,6 +600,7 @@ Variables de entorno requeridas:
 4. **Calcular versión y tag por paquete**
   - `stable`: usa `VersionPrefix` tal cual y falla si el tag ya existe.
   - `rc`: calcula el siguiente sufijo `-rc.N` a partir de los tags existentes.
+  - Antes de empaquetar nada, falla si alguna versión calculada ya está publicada en GitHub Packages: indica que los tags del repo no reflejan lo publicado (por ejemplo, un repo de un solo paquete con tags `vX.Y.Z` publicado con el input `packages`, que busca tags con prefijo de paquete). En ese caso no se crea tag ni release.
 
 5. **Resolver dependencias internas**
   - Si una dependencia también se publica en la misma ejecución, usa esa versión calculada.
@@ -616,7 +617,7 @@ Variables de entorno requeridas:
   - Permite que los paquetes publicados antes en la misma ejecución estén disponibles inmediatamente para paquetes dependientes, sin esperar a la propagación del feed remoto.
 
 8. **Publicar y finalizar**
-  - Ejecuta `dotnet pack` y `dotnet nuget push`.
+  - Ejecuta `dotnet pack` y `dotnet nuget push` (sin `--skip-duplicate`: un duplicado hace fallar la publicación en lugar de descartarse en silencio).
   - Crea el tag Git correspondiente.
   - Crea la GitHub Release.
   - Si falla la creación de la release tras crear el tag, elimina el tag para evitar inconsistencias.
