@@ -16,10 +16,9 @@ Repositorio de configuraciones y workflows compartidos de la organización APS.
 | `.github/workflows/container-app-deploy.yml` | Deploy de Container App desde imagen: integration tests + revisión (staging label opcional) |
 | `.github/workflows/container-app-promote.yml` | Promote de tráfico por label/revisión (equivalente al swap en Container Apps) |
 | `.github/workflows/nuget-ci-publish.yml` | CI y publicación de paquetes NuGet en GitHub Packages |
-| `.github/workflows/sync-vector-docs.yml` | Sincronización de `ops-docs` Markdown con un vector store compartido |
 | `.github/scripts/nuget_publish.py` | Orquestador compartido para publicación multi-paquete NuGet |
 | `README-nuget.md` | Guía completa de publicación y consumo de paquetes NuGet |
-| `README-docs.md` | Convención de documentación APS y guía del workflow de sincronización |
+| `README-docs.md` | Convención de documentación APS |
 | `README-deploy.md` | Guía de despliegue: pipelines, environments, vars/secrets por nivel, federated credentials y Terraform |
 | `README-migration.md` | Runbook de migración de repos a GitHub Actions: checklist y problemas conocidos (FunctionContext, ApplicationInsights 3.x) |
 
@@ -348,20 +347,6 @@ Referencia completa: [README-nuget.md](README-nuget.md).
 
 ---
 
-### `.github/workflows/sync-vector-docs.yml`
-
-Workflow reutilizable para repositorios que mantienen documentación operativa en Markdown y necesitan
-sincronizarla con un vector store compartido:
-
-- sincroniza ficheros `.md` seleccionados mediante un glob repo-relativo (`file_filter`);
-- publica cada documento con un nombre canónico `{docs_prefix}/{ruta/relativa}`;
-- converge el vector store al estado del repositorio creando, actualizando y eliminando adjuntos;
-- evita sincronizaciones accidentales de más de 200 ficheros salvo confirmación explícita.
-
-Referencia completa: [README-docs.md](README-docs.md).
-
----
-
 ## Scripts compartidos
 
 ### `.github/scripts/nuget_publish.py`
@@ -393,4 +378,3 @@ Cada repositorio caller invoca los workflows centralizados con un fichero en `.g
 - Para CI y publicación NuGet, consulta la sección **6. Configurar un nuevo repositorio SDK** en [README-nuget.md](README-nuget.md).
 - Para el flujo build once / promote, consulta los ejemplos de esta página.
 - Para migrar un repo a GitHub Actions, consulta [README-migration.md](README-migration.md).
-- Para sincronización de `ops-docs` al vector store, consulta la sección **8. Workflow reutilizable: Sync Vector Store Docs** en [README-docs.md](README-docs.md).

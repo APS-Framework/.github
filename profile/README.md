@@ -14,7 +14,7 @@ Cada organización puede también optar por mantener sus propios feeds de paquet
 
 | Repositorio | Descripción |
 |---|---|
-| [.github](https://github.com/APS-Framework/.github#readme) | Bloques reutilizables build once/promote que el caller encadena (`dotnet-build`, `azure-functions-deploy`, `azure-webapp-deploy`, `azure-slot-swap`, `azure-functions-config-sync`, `container-app-build`, `container-app-deploy`, `container-app-promote`), `nuget-ci-publish`, `sync-vector-docs`, scripts de publicación NuGet y convenciones de documentación para toda la organización. |
+| [.github](https://github.com/APS-Framework/.github#readme) | Bloques reutilizables build once/promote que el caller encadena (`dotnet-build`, `azure-functions-deploy`, `azure-webapp-deploy`, `azure-slot-swap`, `azure-functions-config-sync`, `container-app-build`, `container-app-deploy`, `container-app-promote`), `nuget-ci-publish`, scripts de publicación NuGet y convenciones de documentación para toda la organización. |
 
 ---
 
@@ -270,32 +270,6 @@ El caller encadena `container-app-build` → `container-app-deploy` (una vez por
 con `staging_label` en PRO) → `container-app-promote`.
 
 Referencia completa: [README-deploy.md](https://github.com/APS-Framework/.github/blob/main/README-deploy.md).
-
----
-
-### `sync-vector-docs.yml`
-
-Workflow para sincronizar documentación operativa Markdown con un vector store compartido en Azure AI Foundry.
-
-- Sincroniza los ficheros `.md` que coinciden con `file_filter`.
-- Publica cada documento con nombre canónico `{docs_prefix}/{ruta/relativa}`; `docs_root` permite recortar el prefijo repo-relativo antes de publicar.
-- Converge el vector store al estado del repositorio, creando, actualizando y eliminando adjuntos gestionados por ese repo.
-- Requiere confirmación explícita si el filtro resuelve más de 200 documentos.
-
-```yaml
-jobs:
-  sync-docs:
-    uses: APS-Framework/.github/.github/workflows/sync-vector-docs.yml@main
-    with:
-      file_filter: ${{ vars.OPS_DOCS_FILE_FILTER }}
-      docs_prefix: RSB
-      docs_root: src/MyLib/ops-docs
-    secrets: inherit
-```
-
-El caller debe definir `FOUNDRY_ENDPOINT_SBX` y `VS_TRAINER_ID_SBX` en `vars`, y `FOUNDRY_API_KEY_SBX` en `secrets`.
-
-Referencia completa: [README-docs.md](https://github.com/APS-Framework/.github/blob/main/README-docs.md#8-workflow-reutilizable-sync-vector-store-docs).
 
 ---
 

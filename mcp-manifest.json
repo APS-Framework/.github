@@ -116,14 +116,6 @@
       ]
     },
     {
-      "name": "sync_vector_docs",
-      "description": "Úsala para sincronizar ops-docs con el vector store.",
-      "files": [
-        "README-docs.md",
-        ".github/workflows/sync-vector-docs.yml"
-      ]
-    },
-    {
       "name": "git_ops",
       "description": "Úsala al hacer commit, push o un PR para revisar la documentación.",
       "files": [
