@@ -59,27 +59,28 @@
       ]
     },
     {
+      "name": "workflows",
+      "description": "Úsala para ver el catálogo de workflows reutilizables (inputs, composición build once y promote) y la comprobación de lo publicado por el MCP.",
+      "files": [
+        "README.md",
+        ".github/workflows/mcp-sections-check.yml"
+      ]
+    },
+    {
       "name": "deploy_functions",
       "description": "Úsala para desplegar Azure Functions con slots, swap y config sync.",
       "files": [
-        "README.md",
         "README-deploy.md",
-        ".github/workflows/dotnet-build.yml",
         ".github/workflows/azure-functions-deploy.yml",
         ".github/workflows/azure-slot-swap.yml",
-        ".github/workflows/azure-functions-config-sync.yml",
-        ".github/actions/integration-tests/action.yml",
-        ".github/actions/function-deploy/action.yml",
-        ".github/actions/config-sync/action.yml"
+        ".github/workflows/azure-functions-config-sync.yml"
       ]
     },
     {
       "name": "deploy_webapp",
       "description": "Úsala para desplegar Azure Web Apps con slot staging y swap.",
       "files": [
-        "README.md",
         "README-deploy.md",
-        ".github/workflows/dotnet-build.yml",
         ".github/workflows/azure-webapp-deploy.yml",
         ".github/workflows/azure-slot-swap.yml"
       ]
@@ -88,7 +89,6 @@
       "name": "deploy_static_web_app",
       "description": "Úsala para desplegar Azure Static Web Apps (webs y frontales compilados) por entornos.",
       "files": [
-        "README.md",
         "README-deploy.md",
         ".github/workflows/static-web-app-deploy.yml"
       ]
@@ -97,7 +97,6 @@
       "name": "deploy_container_app",
       "description": "Úsala para desplegar Container Apps con revisión staging y promote.",
       "files": [
-        "README.md",
         "README-deploy.md",
         ".github/workflows/container-app-build.yml",
         ".github/workflows/container-app-deploy.yml",

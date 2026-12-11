@@ -1,0 +1,53 @@
+name: Comprobar lo que se publica por el MCP
+
+# Reutilizable. Lo que un repo publica por el MCP aps-framework (mcp-manifest.json) llega a cualquier agente y al
+# conector de claude.ai. Comprueba el tamaño de cada sección, que no haya nada de seguridad ni con forma de secreto o de
+# dato personal, enlaces relativos que resuelven, rutas de máquina y codificación. Script y tests:
+# .github/scripts/mcp/check_mcp_sections.py. Uso desde el repo:
+#
+#   jobs:
+#     mcp:
+#       uses: APS-Framework/.github/.github/workflows/mcp-sections-check.yml@main
+on:
+  workflow_call:
+    inputs:
+      manifest:
+        description: Ruta del manifiesto
+        type: string
+        default: mcp-manifest.json
+      warn-kb:
+        description: Aviso a partir de este tamaño de sección (KB)
+        type: number
+        default: 30
+      max-kb:
+        description: Error por encima de este tamaño de sección (KB)
+        type: number
+        default: 50
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Secciones del MCP
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Script de la comprobación (APS-Framework/.github)
+        uses: actions/checkout@v5
+        with:
+          repository: APS-Framework/.github
+          ref: main
+          path: .APS-github
+          sparse-checkout: .github/scripts/mcp
+
+      - name: Secciones del manifiesto
+        env:
+          MANIFEST: ${{ inputs.manifest }}
+          WARN_KB: ${{ inputs.warn-kb }}
+          MAX_KB: ${{ inputs.max-kb }}
+        run: python3 .APS-github/.github/scripts/mcp/check_mcp_sections.py --manifest "$MANIFEST" --warn-kb "$WARN_KB" --max-kb "$MAX_KB"
