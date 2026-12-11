@@ -16,6 +16,7 @@ Repositorio de configuraciones y workflows compartidos de la organización APS.
 | `.github/workflows/container-app-deploy.yml` | Deploy de Container App desde imagen: integration tests + revisión (staging label opcional) |
 | `.github/workflows/container-app-promote.yml` | Promote de tráfico por label/revisión (equivalente al swap en Container Apps) |
 | `.github/workflows/nuget-ci-publish.yml` | CI y publicación de paquetes NuGet en GitHub Packages |
+| `.github/workflows/mcp-sections-check.yml` | Comprueba lo que un repo publica por el MCP (`mcp-manifest.json`): tamaño, seguridad, secretos y datos personales, enlaces, rutas de máquina y codificación |
 | `.github/scripts/nuget_publish.py` | Orquestador compartido para publicación multi-paquete NuGet |
 | `README-nuget.md` | Guía completa de publicación y consumo de paquetes NuGet |
 | `README-docs.md` | Convención de documentación APS |
@@ -347,7 +348,49 @@ Referencia completa: [README-nuget.md](README-nuget.md).
 
 ---
 
+### `.github/workflows/mcp-sections-check.yml`
+
+Comprueba lo que un repo publica por el MCP `aps-framework`: lo que declara su `mcp-manifest.json` llega a cualquier
+agente y al conector de claude.ai. Todo repo con manifiesto lo llama en cada PR y en cada push a `main`:
+
+```yaml
+name: Comprobar lo que se publica por el MCP
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mcp:
+    uses: APS-Framework/.github/.github/workflows/mcp-sections-check.yml@main
+```
+
+| Input | Default | Descripción |
+|---|---|---|
+| `manifest` | `mcp-manifest.json` | Ruta del manifiesto |
+| `warn-kb` | `30` | Aviso a partir de este tamaño de sección |
+| `max-kb` | `50` | Error por encima de este tamaño de sección |
+
+**Falla** si una sección pasa de `max-kb` o declara un fichero que no existe; si publica algo de seguridad (una ruta
+con un segmento `seguridad` o el marcador de seguridad del script); si un fichero publicado tiene algo con forma de
+secreto (tokens, claves, cadenas de conexión) o de dato personal (emails, tarjetas, billetes); si un Markdown publicado
+enlaza a una ruta que no existe o sale del repo; si hay rutas de la máquina de alguien (carpetas de usuario, `AppData`,
+carpetas temporales de la sesión); o si un fichero no es UTF-8 válido o tiene caracteres corruptos. **Avisa** si una sección pasa de `warn-kb`, si un Markdown empieza por BOM o
+si la descripción de la tool del área pasa de 2.048 caracteres (el servidor la compacta). Las secciones `browse` no se
+miden y sus contratos (`.wsdl`, `.xsd`) no se revisan. Una línea con `mcp-check: ignorar` no se revisa (para ejemplos
+inventados que parezcan un dato real).
+
+---
+
 ## Scripts compartidos
+
+### `.github/scripts/mcp/check_mcp_sections.py`
+
+Script de `mcp-sections-check.yml`, con sus tests (`python -m unittest discover -s .github/scripts/mcp`). En local, desde
+la raíz de un repo con manifiesto: `python <ruta>/check_mcp_sections.py --manifest mcp-manifest.json`.
 
 ### `.github/scripts/nuget_publish.py`
 

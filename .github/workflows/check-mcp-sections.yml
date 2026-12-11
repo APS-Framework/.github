@@ -1,0 +1,28 @@
+name: Comprobar lo que se publica por el MCP
+
+# En este repo se ejecuta el script de la propia rama (el reutilizable descarga el de main) y sus tests.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Secciones del MCP
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Tests de la comprobación
+        run: python3 -m unittest discover -s .github/scripts/mcp
+
+      - name: Secciones del manifiesto
+        run: python3 .github/scripts/mcp/check_mcp_sections.py --manifest mcp-manifest.json
