@@ -1,0 +1,7 @@
+name: Configure Azure Web App
+description: Apply the Linux runtime and approved settings using the existing Azure CLI session.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: python3 -I "$GITHUB_ACTION_PATH/settings.py"

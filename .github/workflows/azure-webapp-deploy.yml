@@ -44,6 +44,30 @@ on:
         required: false
         type: string
         default: ''
+      runtime_stack:
+        description: 'Runtime Linux opcional, por ejemplo NODE|24-lts.'
+        type: string
+        default: ''
+      startup_command:
+        description: 'Comando de arranque opcional del App Service.'
+        type: string
+        default: ''
+      app_config_name:
+        description: 'Nombre del almacén de Azure App Configuration.'
+        type: string
+        default: ''
+      app_config_label:
+        description: 'Etiqueta exacta de las App Settings.'
+        type: string
+        default: ''
+      app_settings_file:
+        description: 'Contrato JSON de claves y tipos en el repositorio que llama.'
+        type: string
+        default: ''
+      key_vault_name:
+        description: 'Único Key Vault permitido para las referencias del contrato.'
+        type: string
+        default: ''
       integration_test_project:
         description: 'Glob de proyectos de integration test. Vacio = no ejecutar tests.'
         required: false
@@ -184,23 +208,39 @@ jobs:
           name: ${{ inputs.artifact_name }}
           path: ./publish
 
-      - name: Deploy to Azure Web App
-        id: deploy
+      - name: Resolve target and prepare package
         run: |
           set -euo pipefail
           RG="$RESOURCE_GROUP"
           if [ -z "$RG" ]; then
             RG=$(az webapp list --query "[?name=='$APP_NAME'].resourceGroup" -o tsv)
           fi
-          if [ -z "$RG" ]; then
-            echo "::error::No se encontro la Web App '$APP_NAME'."
+          if [[ -z "$RG" || "$RG" == *$'\n'* || "$RG" == *$'\r'* ]]; then
+            echo "::error::No se pudo determinar el grupo de recursos de la Web App."
             exit 1
           fi
 
           cd ./publish
           zip -r ../webapp.zip .
-          cd ..
+          echo "RESOURCE_GROUP=$RG" >> "$GITHUB_ENV"
 
+      - name: Apply runtime and App Settings
+        if: inputs.app_config_name != '' || inputs.app_config_label != '' || inputs.app_settings_file != '' || inputs.runtime_stack != '' || inputs.startup_command != ''
+        uses: APS-Framework/.github/.github/actions/webapp-settings@main
+        env:
+          TARGET_ENV: ${{ inputs.environment }}
+          SLOT: ${{ inputs.slot }}
+          RUNTIME_STACK: ${{ inputs.runtime_stack }}
+          STARTUP_COMMAND: ${{ inputs.startup_command }}
+          APP_CONFIG_NAME: ${{ inputs.app_config_name }}
+          APP_CONFIG_LABEL: ${{ inputs.app_config_label }}
+          APP_SETTINGS_FILE: ${{ inputs.app_settings_file }}
+          KEY_VAULT_NAME: ${{ inputs.key_vault_name }}
+
+      - name: Deploy to Azure Web App
+        id: deploy
+        run: |
+          set -euo pipefail
           SLOT_ARGS=()
           if [ -n "$SLOT" ]; then
             SLOT_ARGS=(--slot "$SLOT")
@@ -208,7 +248,7 @@ jobs:
 
           az webapp deploy \
             --name "$APP_NAME" \
-            --resource-group "$RG" \
+            --resource-group "$RESOURCE_GROUP" \
             --src-path ./webapp.zip \
             --type zip \
             "${SLOT_ARGS[@]}"

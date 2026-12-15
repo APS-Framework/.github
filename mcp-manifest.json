@@ -78,10 +78,11 @@
     },
     {
       "name": "deploy_webapp",
-      "description": "Úsala para desplegar Azure Web Apps con slot staging y swap.",
+      "description": "Desplegar Azure Web Apps con runtime, App Settings desde App Configuration, Key Vault, staging y swap.",
       "files": [
         "README-deploy.md",
         ".github/workflows/azure-webapp-deploy.yml",
+        ".github/actions/webapp-settings/settings.py",
         ".github/workflows/azure-slot-swap.yml"
       ]
     },

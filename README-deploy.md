@@ -13,7 +13,7 @@ aprobación) y **sin `needs` que cruce entornos**. Ninguno sabe qué entornos ex
 |---|---|
 | `dotnet-build.yml` | build + unit tests + publish del artifact (una vez para todos los entornos) |
 | `azure-functions-deploy.yml` | integration tests → deploy de Function App → config sync, en un job |
-| `azure-webapp-deploy.yml` | integration tests → deploy de Web App, en un job |
+| `azure-webapp-deploy.yml` | Tests de integración, configuración opcional y despliegue de Web App en un job |
 | `static-web-app-deploy.yml` | deploy de una Static Web App desde la web ya compilada (con ajuste opcional por entorno) |
 | `azure-slot-swap.yml` | swap de slots (+ config sync tras el swap) |
 | `azure-functions-config-sync.yml` | config sync standalone (Key Vault + App Configuration) |
@@ -233,7 +233,50 @@ Para `APS_NUGET_TOKEN` usar `github_actions_organization_secret`. Con Bicep no e
 posible gestionar GitHub: los outputs de la infraestructura hay que llevarlos a las
 environment vars con `gh variable set --env <entorno>` o Terraform.
 
-## 8. Notas
+## 8. Configuración de Web Apps Linux
+
+El caller puede indicar `runtime_stack` y `startup_command` por separado. Para sincronizar
+App Settings debe pasar juntos `app_config_name`, `app_config_label` y `app_settings_file`.
+Sin estos parámetros el despliegue conserva la configuración. La acción usa la sesión de
+Azure CLI del job y aplica los cambios al mismo `slot` que recibe el ZIP.
+
+```yaml
+with:
+  environment: int
+  runtime_stack: 'NODE|24-lts'
+  startup_command: node server.js
+  app_config_name: example-int
+  app_config_label: WEBSITE
+  app_settings_file: pipelines/settings.json
+  key_vault_name: example-vault-int
+```
+
+El archivo del repositorio consumidor enumera las claves autorizadas y sus reglas.
+
+```json
+{
+  "SERVICE_URL": "https",
+  "SERVICE_CREDENTIAL": "vault:service-credential",
+  "DEBUG_TOOLS": { "int": "true", "pro": "false" }
+}
+```
+
+Se admiten `string`, `https`, `boolean`, los valores literales `true` y `false` como cadenas
+y `vault:nombre`. El último exige una referencia de Key Vault sin versión al secreto indicado
+dentro de `key_vault_name`. Las reglas por entorno se eligen con `environment`. Usar una
+etiqueta exclusiva. Una clave ausente, adicional, vacía o con tipo inesperado detiene el job
+antes de escribir. Las demás App Settings se conservan. Evitar claves sensibles en ajustes
+que la aplicación exponga al navegador.
+
+La identidad de despliegue necesita lectura de datos de App Configuration, lectura de los
+secretos indicados y escritura en el destino. El lector funciona en Azure público y no sigue
+redirecciones. Para validar sin escribir, ejecutar
+`python3 -I .github/actions/webapp-settings/settings.py --check` con las variables del paso
+`Apply runtime and App Settings` y Azure CLI autenticada. Los cambios se aplican al desplegar.
+Si el ZIP falla después de configurar, revisar el destino antes de reintentar. El swap se
+ejecuta aparte con `azure-slot-swap.yml`.
+
+## 9. Notas
 
 - **Retención del artifact**: `retention_days` (default 7) debe cubrir la espera entre
   aprobaciones; si PRO puede tardar más, subirlo (input de la pipeline).
