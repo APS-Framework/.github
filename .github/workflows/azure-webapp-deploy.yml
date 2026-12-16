@@ -126,63 +126,26 @@ on:
 
 jobs:
   deploy:
+    if: ${{ !inputs.aircare_help }}
     name: Deploy Web App
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}
-    permissions:
+    permissions: &deployment-permissions
       id-token: write
       contents: read
-    env:
+    env: &webapp-target
       APP_NAME: ${{ inputs.webapp_name || vars.WEBAPP_NAME }}
       RESOURCE_GROUP: ${{ inputs.resource_group || vars.RESOURCE_GROUP }}
 
     steps:
-      - name: Validate configuration
+      - &validate
+        name: Validate configuration
         run: |
           set -euo pipefail
           if [ -z "$APP_NAME" ]; then
             echo "::error::WEBAPP_NAME no definida. Configura la variable en el environment '${{ inputs.environment }}' o pasa webapp_name."
             exit 1
           fi
-
-      # Cargar la acción de confianza antes del checkout del caller. Solo el
-      # portal autorizado necesita el generador privado y la identidad de Blob.
-      - name: Validar el destino de la ayuda
-        if: inputs.aircare_help
-        shell: bash
-        env:
-          CALLER_ID: ${{ github.repository_id }}
-          TARGET: ${{ inputs.environment }}
-          SLOT: ${{ inputs.slot }}
-          PACKAGE: ${{ inputs.artifact_name }}
-          TEST_PROJECT: ${{ inputs.integration_test_project }}
-        run: |
-          set -euo pipefail
-          [[ "$CALLER_ID" == 1149930470 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/* ]]
-          [[ "$PACKAGE" == frontend-drop && -z "$TEST_PROJECT" ]]
-          case "$TARGET/$SLOT" in
-            int/|sbx/|pro/staging) ;;
-            *) echo "::error::Destino o slot de ayuda incorrecto."; exit 1 ;;
-          esac
-
-      - name: Cargar la acción de publicación de APS
-        if: inputs.aircare_help
-        uses: actions/checkout@v5
-        with:
-          repository: APS-Framework/.github
-          ref: refs/heads/main
-          sparse-checkout: .github/actions/aircare-help
-          path: aps-publisher
-          persist-credentials: false
-
-      - name: Publicar y verificar la documentación antes de desplegar
-        if: inputs.aircare_help
-        uses: ./aps-publisher/.github/actions/aircare-help
-        env:
-          TARGET: ${{ inputs.environment }}
-          HELP_CLIENT: ${{ vars.AZURE_HELP_CLIENT_ID }}
-          HELP_TENANT: ${{ vars.AZURE_TENANT_ID }}
-          HELP_SUBSCRIPTION: ${{ inputs.environment == 'pro' && vars.AZURE_SUBSCRIPTION_ID_PRO || inputs.environment == 'sbx' && vars.AZURE_SUBSCRIPTION_ID_SBX || vars.AZURE_SUBSCRIPTION_ID_INT }}
 
       - uses: actions/checkout@v5
 
@@ -191,7 +154,8 @@ jobs:
         with:
           dotnet-version: ${{ inputs.dotnet_version }}
 
-      - name: Azure Login
+      - &login
+        name: Azure Login
         uses: azure/login@v3
         with:
           client-id: ${{ inputs.azure_client_id || vars.AZURE_CLIENT_ID || secrets.AZURE_CLIENT_ID }}
@@ -245,21 +209,15 @@ jobs:
           APS_NUGET_TOKEN: ${{ secrets.APS_NUGET_TOKEN }}
           NUGET_EXTERNAL_TOKEN: ${{ secrets.NUGET_EXTERNAL_TOKEN }}
 
-      - name: Download artifact
-        if: ${{ !inputs.aircare_help }}
+      - &download
+        name: Download artifact
         uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.artifact_name }}
           path: ./publish
 
-      - name: Usar el mismo paquete verificado con la documentación
-        if: inputs.aircare_help
-        run: |
-          set -euo pipefail
-          mkdir ./publish
-          cp -a "$RUNNER_TEMP/aircare/frontend-drop/." ./publish/
-
-      - name: Resolve target and prepare package
+      - &package
+        name: Resolve target and prepare package
         run: |
           set -euo pipefail
           RG="$RESOURCE_GROUP"
@@ -275,7 +233,8 @@ jobs:
           zip -r ../webapp.zip .
           echo "RESOURCE_GROUP=$RG" >> "$GITHUB_ENV"
 
-      - name: Apply runtime and App Settings
+      - &configure
+        name: Apply runtime and App Settings
         if: inputs.app_config_name != '' || inputs.app_config_label != '' || inputs.app_settings_file != '' || inputs.runtime_stack != '' || inputs.startup_command != ''
         uses: APS-Framework/.github/.github/actions/webapp-settings@main
         env:
@@ -288,7 +247,8 @@ jobs:
           APP_SETTINGS_FILE: ${{ inputs.app_settings_file }}
           KEY_VAULT_NAME: ${{ inputs.key_vault_name }}
 
-      - name: Deploy to Azure Web App
+      - &deploy-webapp
+        name: Deploy to Azure Web App
         id: deploy
         run: |
           set -euo pipefail
@@ -306,7 +266,8 @@ jobs:
         env:
           SLOT: ${{ inputs.slot }}
 
-      - name: Deployment summary
+      - &summary
+        name: Deployment summary
         if: always()
         run: |
           echo "## 🚀 Deployment Summary" >> $GITHUB_STEP_SUMMARY
@@ -322,3 +283,85 @@ jobs:
           else
             echo "| **Status** | ❌ Failed |" >> $GITHUB_STEP_SUMMARY
           fi
+
+  # Las variantes son excluyentes. Solo el portal resuelve la acción privada.
+  # Context debe ejecutarse directamente para que github.action_ref sea el SHA
+  # fijado, igual que durante la generación del paquete documental.
+  deploy-aircare:
+    if: inputs.aircare_help
+    name: Publicar ayuda y desplegar el portal
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions: *deployment-permissions
+    env: *webapp-target
+    steps:
+      - *validate
+      - name: Validar el destino de la ayuda
+        shell: bash
+        env:
+          CALLER_ID: ${{ github.repository_id }}
+          TARGET: ${{ inputs.environment }}
+          SLOT: ${{ inputs.slot }}
+          PACKAGE: ${{ inputs.artifact_name }}
+          TEST_PROJECT: ${{ inputs.integration_test_project }}
+        run: |
+          set -euo pipefail
+          [[ "$CALLER_ID" == 1149930470 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/* ]]
+          [[ "$PACKAGE" == frontend-drop && -z "$TEST_PROJECT" ]]
+          case "$TARGET/$SLOT" in
+            int/|sbx/|pro/staging) ;;
+            *) echo "::error::Destino o slot de ayuda incorrecto."; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: /pipelines/frontend-settings.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/heads/main
+          path: trusted
+          sparse-checkout: /pipelines/help-storage.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: CS-Level/AirCare.Context/.github/actions/herramientas-ayuda@b4742f6b2f02255a1f71afe077379df995d46fde
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - *download
+      - uses: actions/download-artifact@v8
+        with:
+          name: help-drop
+          path: ${{ runner.temp }}/aircare/help-drop
+      - name: Verificar la revisión de Context y el vínculo del portal antes de acceder a Azure
+        shell: bash
+        run: |
+          set -euo pipefail
+          help="$RUNNER_TEMP/aircare/help-drop"
+          [[ "$(cat "$help/context.sha")" == "$CONTEXT_SHA" ]] || {
+            echo "::error::La revisión del generador no coincide con la de Build."; exit 1;
+          }
+          cmp "$help/ayuda.lock.json" publish/ayuda.lock.json
+          python -m pip install -r "$CONTEXT/scripts/impacto/requirements-entrega.txt"
+      - name: Acceder al contenedor con la identidad documental
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_HELP_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ inputs.environment == 'pro' && vars.AZURE_SUBSCRIPTION_ID_PRO || inputs.environment == 'sbx' && vars.AZURE_SUBSCRIPTION_ID_SBX || vars.AZURE_SUBSCRIPTION_ID_INT }}
+      - name: Publicar y verificar la documentación antes de desplegar
+        shell: bash
+        env:
+          TARGET: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          python "$CONTEXT/scripts/impacto/publicacion.py" --config trusted/pipelines/help-storage.json \
+            promover "${TARGET^^}" "$RUNNER_TEMP/aircare/help-drop" publish/ayuda.lock.json "$GITHUB_SHA" "gh-$GITHUB_RUN_ID"
+          az account clear
+      - *login
+      - *package
+      - *configure
+      - *deploy-webapp
+      - *summary
