@@ -235,6 +235,14 @@ environment vars con `gh variable set --env <entorno>` o Terraform.
 
 ## 8. Configuración de Web Apps Linux
 
+El portal de AirCare puede activar `aircare_help: true` para publicar la ayuda
+y el portal en el mismo trabajo protegido. Solo se admite el repositorio
+autorizado, desde una rama y con el artefacto `frontend-drop`. La publicación
+comprueba el vínculo con `help-drop` y los bytes en Blob antes de cambiar la
+Web App. Usa la identidad documental del entorno y después la identidad del
+despliegue. PRO requiere el slot `staging` y el intercambio conserva su propia
+aprobación. Los demás consumidores mantienen la opción desactivada.
+
 El caller puede indicar `runtime_stack` y `startup_command` por separado. Para sincronizar
 App Settings debe pasar juntos `app_config_name`, `app_config_label` y `app_settings_file`.
 Sin estos parámetros el despliegue conserva la configuración. La acción usa la sesión de

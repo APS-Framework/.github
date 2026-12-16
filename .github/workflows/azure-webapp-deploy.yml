@@ -39,6 +39,10 @@ on:
         required: false
         type: string
         default: app-drop
+      aircare_help:
+        description: 'Publicar la ayuda de AirCare con la misma aprobación del portal.'
+        type: boolean
+        default: false
       slot:
         description: "Slot destino. Vacio = production. Ej: 'staging' para el deploy previo al swap."
         required: false
@@ -141,6 +145,45 @@ jobs:
             exit 1
           fi
 
+      # Cargar la acción de confianza antes del checkout del caller. Solo el
+      # portal autorizado necesita el generador privado y la identidad de Blob.
+      - name: Validar el destino de la ayuda
+        if: inputs.aircare_help
+        shell: bash
+        env:
+          CALLER_ID: ${{ github.repository_id }}
+          TARGET: ${{ inputs.environment }}
+          SLOT: ${{ inputs.slot }}
+          PACKAGE: ${{ inputs.artifact_name }}
+          TEST_PROJECT: ${{ inputs.integration_test_project }}
+        run: |
+          set -euo pipefail
+          [[ "$CALLER_ID" == 1149930470 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/* ]]
+          [[ "$PACKAGE" == frontend-drop && -z "$TEST_PROJECT" ]]
+          case "$TARGET/$SLOT" in
+            int/|sbx/|pro/staging) ;;
+            *) echo "::error::Destino o slot de ayuda incorrecto."; exit 1 ;;
+          esac
+
+      - name: Cargar la acción de publicación de APS
+        if: inputs.aircare_help
+        uses: actions/checkout@v5
+        with:
+          repository: APS-Framework/.github
+          ref: refs/heads/main
+          sparse-checkout: .github/actions/aircare-help
+          path: aps-publisher
+          persist-credentials: false
+
+      - name: Publicar y verificar la documentación antes de desplegar
+        if: inputs.aircare_help
+        uses: ./aps-publisher/.github/actions/aircare-help
+        env:
+          TARGET: ${{ inputs.environment }}
+          HELP_CLIENT: ${{ vars.AZURE_HELP_CLIENT_ID }}
+          HELP_TENANT: ${{ vars.AZURE_TENANT_ID }}
+          HELP_SUBSCRIPTION: ${{ inputs.environment == 'pro' && vars.AZURE_SUBSCRIPTION_ID_PRO || inputs.environment == 'sbx' && vars.AZURE_SUBSCRIPTION_ID_SBX || vars.AZURE_SUBSCRIPTION_ID_INT }}
+
       - uses: actions/checkout@v5
 
       - name: Setup .NET
@@ -203,10 +246,18 @@ jobs:
           NUGET_EXTERNAL_TOKEN: ${{ secrets.NUGET_EXTERNAL_TOKEN }}
 
       - name: Download artifact
+        if: ${{ !inputs.aircare_help }}
         uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.artifact_name }}
           path: ./publish
+
+      - name: Usar el mismo paquete verificado con la documentación
+        if: inputs.aircare_help
+        run: |
+          set -euo pipefail
+          mkdir ./publish
+          cp -a "$RUNNER_TEMP/aircare/frontend-drop/." ./publish/
 
       - name: Resolve target and prepare package
         run: |
